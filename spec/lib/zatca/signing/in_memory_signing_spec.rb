@@ -21,8 +21,9 @@ describe "Signing with in-memory keys" do
     expect(strip.call(from_memory.generate_xml)).to eq(strip.call(from_files.generate_xml))
 
     public_key = OpenSSL::X509::Certificate.new(certificate_pem).public_key
-    invoice_hexdigest = ZATCA::Hashing.generate_hashes(from_memory.generate_unsigned_xml(canonicalized: true))[:hexdigest]
-    expect(public_key.verify(OpenSSL::Digest.new("SHA256"), from_memory.signed_hash_bytes, invoice_hexdigest)).to be(true)
+    invoice_hash = ZATCA::Hashing.generate_hashes(from_memory.generate_unsigned_xml(canonicalized: true))[:hash]
+    # ZATCA signs the hash's raw bytes (SHA256withECDSA), as its SDK does.
+    expect(public_key.verify(OpenSSL::Digest.new("SHA256"), from_memory.signed_hash_bytes, invoice_hash)).to be(true)
   end
 
   it "accepts an OpenSSL certificate" do

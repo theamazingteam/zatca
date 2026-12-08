@@ -97,6 +97,25 @@ describe "KSA out of scope (O) lines next to standard rated (S) lines" do
     expect(ubl_invoice_schema.validate(document).map(&:message)).to eq([])
   end
 
+  it "keeps a line discount schema-valid" do
+    discounted = CAC::InvoiceLine.new(
+      invoiced_quantity: "2",
+      invoiced_quantity_unit_code: "PCE",
+      line_extension_amount: "18.00",
+      allowance_charge: CAC::AllowanceCharge.new(
+        charge_indicator: false, allowance_charge_reason: "discount", amount: "2.00", add_tax_category: false, add_id: false
+      ),
+      tax_total: CAC::TaxTotal.new(tax_amount: "2.70", rounding_amount: "20.70"),
+      item: CAC::Item.new(name: "Sample product", classified_tax_category: CAC::ClassifiedTaxCategory.new(id: "S", percent: "15.00")),
+      price: CAC::Price.new(price_amount: "10.00")
+    )
+    xml = Nokogiri::XML(invoice.tap { |doc| doc.invoice_lines << discounted }.generate_xml(canonicalized: false))
+    line = xml.xpath("//cac:InvoiceLine").last
+
+    expect(line.elements.map(&:name)).to eq(%w[ID InvoicedQuantity LineExtensionAmount AllowanceCharge TaxTotal Item Price])
+    expect(ubl_invoice_schema.validate(xml).map(&:message)).to eq([])
+  end
+
   it "puts the exemption reason code and text after the rate" do
     category = document.at_xpath("//cac:TaxSubtotal/cac:TaxCategory[cbc:ID='O']")
 

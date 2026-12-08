@@ -259,9 +259,12 @@ class ZATCA::UBL::Invoice < ZATCA::UBL::BaseComponent
     canonicalized_xml = generate_unsigned_xml(canonicalized: true)
     generated_hashes = ZATCA::Hashing.generate_hashes(canonicalized_xml)
 
-    # Sign the invoice hash using the private key
+    # Sign the invoice hash using the private key. ZATCA verifies an
+    # SHA256withECDSA signature over the hash's raw bytes, not its hex string:
+    # signing the hex string passes the QR checks but fails ZATCA's signature
+    # validation ("wrong signature Value").
     signature = ZATCA::Signing::ECDSA.sign(
-      content: generated_hashes[:hexdigest],
+      content: generated_hashes[:hash],
       private_key: private_key,
       private_key_path: private_key_path,
       decode_from_base64: decode_private_key_from_base64
