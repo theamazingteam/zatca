@@ -73,11 +73,33 @@ describe "Signing with in-memory keys" do
       key_file&.unlink
     end
 
+    it "keeps Arabic text and config metacharacters in the directory name exactly" do
+      key = OpenSSL::PKey::EC.generate("secp256k1")
+      address = "الرياض #12 $HOME"
+      pem = described_class.new(csr_options: csr_options.merge(address: address), private_key: key).generate
+
+      request = OpenSSL::X509::Request.new(pem)
+      extensions = request.attributes.find { |attribute| attribute.oid == "extReq" }.value.value.first.value
+      alt_name = extensions.map { |extension| OpenSSL::X509::Extension.new(extension) }.find { |ext| ext.oid == "subjectAltName" }
+      directory = OpenSSL::X509::Name.new(OpenSSL::ASN1.decode(alt_name.value_der).value.first.value.first.to_der)
+
+      expect(directory.to_a.to_h { |name, value, _type| [name, value.force_encoding(Encoding::UTF_8)] }["registeredAddress"]).to eq(address)
+    end
+
     it "writes no files when given a key" do
       key = OpenSSL::PKey::EC.generate("secp256k1")
 
       expect(File).not_to receive(:write)
       described_class.new(csr_options: csr_options, private_key: key).generate
+    end
+  end
+
+  describe "ZATCA::UBL::Invoice#sign" do
+    it "asks for a key and a certificate instead of failing on a nil path" do
+      invoice = ZATCA::UBL::Invoice.allocate
+
+      expect { invoice.sign(certificate: "x") }.to raise_error(ArgumentError, /private_key/)
+      expect { invoice.sign(private_key: "x") }.to raise_error(ArgumentError, /certificate/)
     end
   end
 end

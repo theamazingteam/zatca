@@ -49,7 +49,8 @@ class ZATCA::Client
     @before_submitting_request = before_submitting_request
     @before_parsing_response = before_parsing_response
 
-    # Optional httpx timeouts, e.g. {connect_timeout: 10, request_timeout: 30}
+    # Optional httpx timeouts, e.g. {connect_timeout: 10, operation_timeout: 30}
+    # (HTTPX 1.x also accepts request_timeout)
     @timeout = timeout
   end
 
@@ -178,7 +179,7 @@ class ZATCA::Client
     response_body = response.body.to_s
 
     # The header may carry a charset: "application/json; charset=utf-8"
-    parsed_body = if response.headers["content-type"].to_s.start_with?("application/json")
+    parsed_body = if response.headers["content-type"].to_s.downcase.start_with?("application/json")
       parse_json_or_return_string(response_body)
     else
       response_body

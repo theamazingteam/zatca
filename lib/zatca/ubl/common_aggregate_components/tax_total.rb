@@ -31,7 +31,7 @@ class ZATCA::UBL::CommonAggregateComponents::TaxTotal < ZATCA::UBL::BaseComponen
     @rounding_amount = rounding_amount
     @tax_category = tax_category || ZATCA::UBL::CommonAggregateComponents::TaxCategory.new
     @currency_id = currency_id
-    @tax_subtotals = tax_subtotals
+    @tax_subtotals = tax_subtotals || []
   end
 
   def name
@@ -46,7 +46,11 @@ class ZATCA::UBL::CommonAggregateComponents::TaxTotal < ZATCA::UBL::BaseComponen
 
   def tax_subtotal_elements
     @tax_subtotals.map do |subtotal|
-      build_tax_subtotal(**subtotal.slice(:taxable_amount, :tax_amount, :tax_category))
+      build_tax_subtotal(
+        taxable_amount: subtotal.fetch(:taxable_amount),
+        tax_amount: subtotal.fetch(:tax_amount),
+        tax_category: subtotal.fetch(:tax_category)
+      )
     end
   end
 

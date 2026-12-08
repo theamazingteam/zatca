@@ -253,6 +253,9 @@ class ZATCA::UBL::Invoice < ZATCA::UBL::BaseComponent
     signing_time: Time.now.utc.strftime("%Y-%m-%dT%H:%M:%S"),
     decode_private_key_from_base64: false
   )
+    raise ArgumentError, "pass private_key: or private_key_path:" if private_key.blank? && private_key_path.blank?
+    raise ArgumentError, "pass certificate: or certificate_path:" if certificate.blank? && certificate_path.blank?
+
     # ZATCA does not like signing_times ending with Z
     signing_time = signing_time.delete_suffix("Z")
 

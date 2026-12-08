@@ -24,6 +24,19 @@ describe ZATCA::Client do
     expect(response).to eq("clearanceStatus" => "CLEARED")
   end
 
+  it "applies optional HTTPX timeouts" do
+    client = described_class.new(username: "token", password: "secret", environment: :sandbox, timeout: {connect_timeout: 5})
+    stub_request(:post, url).to_return(status: 200, body: {clearanceStatus: "CLEARED"}.to_json, headers: {"Content-Type" => "Application/JSON"})
+    timeouts = []
+    allow_any_instance_of(HTTPX::Session).to receive(:with).and_wrap_original do |method, *args, **options|
+      timeouts << options[:timeout] if options.key?(:timeout)
+      method.call(*args, **options)
+    end
+
+    expect(client.clear_invoice(uuid: "u", invoice_hash: "h", invoice: "x", cleared: true)).to eq("clearanceStatus" => "CLEARED")
+    expect(timeouts).to eq([{connect_timeout: 5}])
+  end
+
   it "passes the raw response to before_parsing_response, so callers can read the status" do
     statuses = []
     client.before_parsing_response = ->(response) { statuses << response.status }

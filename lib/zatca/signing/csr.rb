@@ -107,20 +107,26 @@ class ZATCA::Signing::CSR
   end
 
   def csr_extensions
-    factory = OpenSSL::X509::ExtensionFactory.new
-    factory.config = OpenSSL::Config.parse(<<~CONFIG)
-      [dir_sect]
-      SN = #{egs_serial_number}
-      UID = #{csr_options[:organization_identifier]}
-      title = #{csr_options[:invoice_type]}
-      registeredAddress = #{csr_options[:address]}
-      businessCategory = #{csr_options[:business_category]}
-    CONFIG
-
     [
-      factory.create_extension(CERTIFICATE_TEMPLATE_NAME_OID, "ASN1:PRINTABLESTRING:#{cert_environment}"),
-      factory.create_extension("subjectAltName", "dirName:dir_sect")
+      OpenSSL::X509::Extension.new(CERTIFICATE_TEMPLATE_NAME_OID, OpenSSL::ASN1::PrintableString(cert_environment).to_der),
+      OpenSSL::X509::Extension.new("subjectAltName", OpenSSL::ASN1::Sequence([directory_name]).to_der)
     ]
+  end
+
+  # The subjectAltName directoryName, built as ASN.1 instead of through an
+  # OpenSSL config string so values containing "#", "$" or non-ASCII text
+  # (such as an Arabic address) are encoded exactly as given.
+  def directory_name
+    name = OpenSSL::X509::Name.new
+    {
+      "SN" => egs_serial_number,
+      "UID" => csr_options[:organization_identifier],
+      "title" => csr_options[:invoice_type],
+      "registeredAddress" => csr_options[:address],
+      "businessCategory" => csr_options[:business_category]
+    }.each { |field, value| name.add_entry(field, value.to_s, OpenSSL::ASN1::UTF8STRING) }
+
+    OpenSSL::ASN1::ASN1Data.new([OpenSSL::ASN1.decode(name.to_der)], 4, :CONTEXT_SPECIFIC)
   end
 
   def default_csr_options
