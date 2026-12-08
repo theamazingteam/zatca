@@ -243,9 +243,13 @@ class ZATCA::UBL::Invoice < ZATCA::UBL::BaseComponent
     unsigned_xml
   end
 
+  # Pass the key and certificate as paths, or as PEM strings with private_key:
+  # and certificate: so they never need to be written to disk.
   def sign(
-    private_key_path:,
-    certificate_path:,
+    private_key_path: nil,
+    certificate_path: nil,
+    private_key: nil,
+    certificate: nil,
     signing_time: Time.now.utc.strftime("%Y-%m-%dT%H:%M:%S"),
     decode_private_key_from_base64: false
   )
@@ -258,6 +262,7 @@ class ZATCA::UBL::Invoice < ZATCA::UBL::BaseComponent
     # Sign the invoice hash using the private key
     signature = ZATCA::Signing::ECDSA.sign(
       content: generated_hashes[:hexdigest],
+      private_key: private_key,
       private_key_path: private_key_path,
       decode_from_base64: decode_private_key_from_base64
     )
@@ -266,7 +271,11 @@ class ZATCA::UBL::Invoice < ZATCA::UBL::BaseComponent
     @signed_hash_bytes = signature[:bytes]
 
     # Parse and hash the certificate
-    parsed_certificate = ZATCA::Signing::Certificate.read_certificate(certificate_path)
+    parsed_certificate = if certificate.present?
+      ZATCA::Signing::Certificate.parse(certificate)
+    else
+      ZATCA::Signing::Certificate.read_certificate(certificate_path)
+    end
     @public_key_bytes = parsed_certificate.public_key_bytes
 
     # Current Version

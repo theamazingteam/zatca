@@ -9,7 +9,12 @@ class ZATCA::Signing::Certificate
   end
 
   def self.read_certificate(certificate_path)
-    certificate = OpenSSL::X509::Certificate.new(File.read(certificate_path))
+    parse(File.read(certificate_path))
+  end
+
+  # Accepts PEM or DER content, or an OpenSSL::X509::Certificate
+  def self.parse(certificate)
+    certificate = OpenSSL::X509::Certificate.new(certificate) unless certificate.is_a?(OpenSSL::X509::Certificate)
 
     new(openssl_certificate: certificate)
   end

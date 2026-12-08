@@ -3,23 +3,28 @@ class ZATCA::Signing::CSR
 
   # For security purposes, please provide your own private key.
   # If you don't provide one, a new unsecure one will be generated for testing purposes.
+  #
+  # Pass private_key: (an OpenSSL::PKey::EC or its PEM) to build the CSR in
+  # Ruby: nothing is written to disk and no openssl command runs.
   def initialize(
     csr_options:,
     mode: :production,
     private_key_path: nil,
-    private_key_password: nil
+    private_key_password: nil,
+    private_key: nil
   )
     @csr_options = default_csr_options.merge(csr_options)
     @mode = mode.to_sym
     @private_key_path = private_key_path
     @private_key_password = private_key_password
+    @private_key = private_key
     @generated_private_key_path = nil
   end
 
-  # Returns a hash with two keys
-  # - csr
-  # - csr_without_headers
+  # Returns the CSR in PEM format
   def generate(csr_options: {})
+    return generate_in_memory if @private_key.present?
+
     set_key
     write_csr_config
 
@@ -76,6 +81,47 @@ class ZATCA::Signing::CSR
   end
 
   private
+
+  # Same subject and extensions as the openssl config below
+  CERTIFICATE_TEMPLATE_NAME_OID = "1.3.6.1.4.1.311.20.2"
+
+  def generate_in_memory
+    key = @private_key.is_a?(OpenSSL::PKey::EC) ? @private_key : OpenSSL::PKey::EC.new(@private_key, @private_key_password)
+
+    request = OpenSSL::X509::Request.new
+    request.version = 0
+    request.subject = OpenSSL::X509::Name.new([
+      ["CN", csr_options[:common_name], OpenSSL::ASN1::UTF8STRING],
+      ["OU", csr_options[:organization_unit], OpenSSL::ASN1::UTF8STRING],
+      ["O", csr_options[:organization_name], OpenSSL::ASN1::UTF8STRING],
+      ["C", csr_options[:country], OpenSSL::ASN1::PRINTABLESTRING]
+    ])
+    request.public_key = key
+
+    request.add_attribute(OpenSSL::X509::Attribute.new(
+      "extReq",
+      OpenSSL::ASN1::Set([OpenSSL::ASN1::Sequence(csr_extensions)])
+    ))
+    request.sign(key, OpenSSL::Digest.new("SHA256"))
+    request.to_pem
+  end
+
+  def csr_extensions
+    factory = OpenSSL::X509::ExtensionFactory.new
+    factory.config = OpenSSL::Config.parse(<<~CONFIG)
+      [dir_sect]
+      SN = #{egs_serial_number}
+      UID = #{csr_options[:organization_identifier]}
+      title = #{csr_options[:invoice_type]}
+      registeredAddress = #{csr_options[:address]}
+      businessCategory = #{csr_options[:business_category]}
+    CONFIG
+
+    [
+      factory.create_extension(CERTIFICATE_TEMPLATE_NAME_OID, "ASN1:PRINTABLESTRING:#{cert_environment}"),
+      factory.create_extension("subjectAltName", "dirName:dir_sect")
+    ]
+  end
 
   def default_csr_options
     {

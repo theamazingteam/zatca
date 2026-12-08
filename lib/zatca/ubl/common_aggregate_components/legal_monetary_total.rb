@@ -1,7 +1,7 @@
 class ZATCA::UBL::CommonAggregateComponents::LegalMonetaryTotal < ZATCA::UBL::BaseComponent
   attr_reader :line_extension_amount, :tax_exclusive_amount,
     :tax_inclusive_amount, :allowance_total_amount, :prepaid_amount,
-    :payable_amount, :currency_id
+    :payable_rounding_amount, :payable_amount, :currency_id
 
   # <cac:LegalMonetaryTotal>
   #   <cbc:LineExtensionAmount currencyID="SAR">966.00</cbc:LineExtensionAmount>
@@ -19,6 +19,7 @@ class ZATCA::UBL::CommonAggregateComponents::LegalMonetaryTotal < ZATCA::UBL::Ba
     allowance_total_amount:,
     prepaid_amount: nil,
     payable_amount: nil,
+    payable_rounding_amount: nil,
     currency_id: "SAR"
   )
     @line_extension_amount = line_extension_amount
@@ -27,6 +28,7 @@ class ZATCA::UBL::CommonAggregateComponents::LegalMonetaryTotal < ZATCA::UBL::Ba
     @allowance_total_amount = allowance_total_amount
     @prepaid_amount = prepaid_amount
     @payable_amount = payable_amount
+    @payable_rounding_amount = payable_rounding_amount
     @currency_id = currency_id
   end
 
@@ -38,6 +40,14 @@ class ZATCA::UBL::CommonAggregateComponents::LegalMonetaryTotal < ZATCA::UBL::Ba
     return nil if @prepaid_amount.blank?
 
     ZATCA::UBL::BaseComponent.new(name: "cbc:PrepaidAmount", value: @prepaid_amount, attributes: {"currencyID" => @currency_id})
+  end
+
+  # BT-114: rounding applied to the amount due, so PayableAmount =
+  # TaxInclusiveAmount - PrepaidAmount + PayableRoundingAmount (BR-CO-16).
+  def payable_rounding_amount_element
+    return nil if @payable_rounding_amount.blank?
+
+    ZATCA::UBL::BaseComponent.new(name: "cbc:PayableRoundingAmount", value: @payable_rounding_amount, attributes: {"currencyID" => @currency_id})
   end
 
   def payable_amount_element
@@ -53,6 +63,7 @@ class ZATCA::UBL::CommonAggregateComponents::LegalMonetaryTotal < ZATCA::UBL::Ba
       ZATCA::UBL::BaseComponent.new(name: "cbc:TaxInclusiveAmount", value: @tax_inclusive_amount, attributes: {"currencyID" => @currency_id}),
       ZATCA::UBL::BaseComponent.new(name: "cbc:AllowanceTotalAmount", value: @allowance_total_amount, attributes: {"currencyID" => @currency_id}),
       prepaid_amount_element,
+      payable_rounding_amount_element,
       payable_amount_element
     ]
   end
