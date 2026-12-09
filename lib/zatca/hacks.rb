@@ -40,6 +40,6 @@ module ZATCA::Hacks
   # rubocop:enable Layout/ClosingHeredocIndentation
 
   def qualifying_properties_regex
-    /[ ]*<xades:QualifyingProperties.*?<\/xades:QualifyingProperties>/m
+    / *<xades:QualifyingProperties.*?<\/xades:QualifyingProperties>/m
   end
 end
