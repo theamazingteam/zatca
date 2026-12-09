@@ -17,7 +17,7 @@ describe ZATCA::Client do
   it "sends basic auth and parses JSON that declares a charset" do
     stub_request(:post, url)
       .with(basic_auth: %w[token secret], headers: {"Accept-Version" => "V2", "Clearance-Status" => "1"})
-      .to_return(status: 200, body: {clearanceStatus: "CLEARED"}.to_json, headers: {"Content-Type" => "application/json; charset=utf-8"})
+      .to_return(status: 200, body: JSON.generate({clearanceStatus: "CLEARED"}), headers: {"Content-Type" => "application/json; charset=utf-8"})
 
     response = client.clear_invoice(uuid: "u", invoice_hash: "h", invoice: "x", cleared: true)
 
@@ -26,7 +26,7 @@ describe ZATCA::Client do
 
   it "applies optional HTTPX timeouts" do
     client = described_class.new(username: "token", password: "secret", environment: :sandbox, timeout: {connect_timeout: 5})
-    stub_request(:post, url).to_return(status: 200, body: {clearanceStatus: "CLEARED"}.to_json, headers: {"Content-Type" => "Application/JSON"})
+    stub_request(:post, url).to_return(status: 200, body: JSON.generate({clearanceStatus: "CLEARED"}), headers: {"Content-Type" => "Application/JSON"})
     timeouts = []
     allow_any_instance_of(HTTPX::Session).to receive(:with).and_wrap_original do |method, *args, **options|
       timeouts << options[:timeout] if options.key?(:timeout)
@@ -40,7 +40,7 @@ describe ZATCA::Client do
   it "passes the raw response to before_parsing_response, so callers can read the status" do
     statuses = []
     client.before_parsing_response = ->(response) { statuses << response.status }
-    stub_request(:post, url).to_return(status: 400, body: {validationResults: {}}.to_json, headers: {"Content-Type" => "application/json"})
+    stub_request(:post, url).to_return(status: 400, body: JSON.generate({validationResults: {}}), headers: {"Content-Type" => "application/json"})
 
     client.clear_invoice(uuid: "u", invoice_hash: "h", invoice: "x", cleared: true)
 
@@ -57,8 +57,8 @@ describe ZATCA::Client do
 
   it "sends the OTP without basic auth to issue a compliance CSID" do
     stub_request(:post, "#{ZATCA::Client::SANDBOX_BASE_URL}/compliance")
-      .with(headers: {"OTP" => "123456"}, body: {csr: "abc"}.to_json) { |request| !request.headers.key?("Authorization") }
-      .to_return(status: 200, body: {binarySecurityToken: "t"}.to_json, headers: {"Content-Type" => "application/json"})
+      .with(headers: {"OTP" => "123456"}, body: JSON.generate({csr: "abc"})) { |request| !request.headers.key?("Authorization") }
+      .to_return(status: 200, body: JSON.generate({binarySecurityToken: "t"}), headers: {"Content-Type" => "application/json"})
 
     expect(client.issue_csid(csr: "abc", otp: "123456")).to eq("binarySecurityToken" => "t")
   end

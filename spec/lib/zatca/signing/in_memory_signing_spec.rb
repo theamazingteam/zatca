@@ -52,7 +52,7 @@ describe "Signing with in-memory keys" do
       extensions = request.attributes.find { |attribute| attribute.oid == "extReq" }.value.value.first.value
       {
         subject: request.subject.to_a.map { |name, value, _type| [name, value] }.sort,
-        extensions: extensions.map { |extension| OpenSSL::X509::Extension.new(extension).then { |ext| [ext.oid, ext.value] } }.sort,
+        extensions: extensions.map { |extension| OpenSSL::X509::Extension.new(extension) }.map { |ext| [ext.oid, ext.value] }.sort,
         signed_by_key: request.verify(request.public_key)
       }
     end
@@ -68,7 +68,7 @@ describe "Signing with in-memory keys" do
 
       expect(describe_request(from_memory)).to eq(describe_request(from_command))
       expect(describe_request(from_memory)[:extensions].to_h["1.3.6.1.4.1.311.20.2"]).to include("TSTZATCA-Code-Signing")
-      expect(OpenSSL::X509::Request.new(from_memory).public_key.to_der).to eq(key.public_to_der)
+      expect(OpenSSL::X509::Request.new(from_memory).public_key.public_key.to_bn).to eq(key.public_key.to_bn)
     ensure
       key_file&.unlink
     end
@@ -81,9 +81,10 @@ describe "Signing with in-memory keys" do
       request = OpenSSL::X509::Request.new(pem)
       extensions = request.attributes.find { |attribute| attribute.oid == "extReq" }.value.value.first.value
       alt_name = extensions.map { |extension| OpenSSL::X509::Extension.new(extension) }.find { |ext| ext.oid == "subjectAltName" }
-      directory = OpenSSL::X509::Name.new(OpenSSL::ASN1.decode(alt_name.value_der).value.first.value.first.to_der)
+      alt_name_value = OpenSSL::ASN1.decode(alt_name.to_der).value.last.value
+      directory = OpenSSL::X509::Name.new(OpenSSL::ASN1.decode(alt_name_value).value.first.value.first.to_der)
 
-      expect(directory.to_a.to_h { |name, value, _type| [name, value.force_encoding(Encoding::UTF_8)] }["registeredAddress"]).to eq(address)
+      expect(directory.to_a.map { |name, value, _type| [name, value.dup.force_encoding(Encoding::UTF_8)] }.to_h["registeredAddress"]).to eq(address)
     end
 
     it "writes no files when given a key" do
