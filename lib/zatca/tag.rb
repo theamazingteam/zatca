@@ -36,9 +36,13 @@ module ZATCA
       PHASE_1_TAGS.include?(key)
     end
 
+    # Tag byte, length byte, value bytes. Built as binary so a UTF-8 value of
+    # 128-255 bytes (a long Arabic seller name) does not hit an encoding error.
     def to_tlv
-      tlv = @id.chr + @value.bytesize.chr + @value
-      tlv.force_encoding("ASCII-8BIT")
+      bytes = @value.b
+      raise ArgumentError, "#{key} is #{bytes.bytesize} bytes; a TLV value holds at most 255" if bytes.bytesize > 255
+
+      [@id, bytes.bytesize].pack("CC") + bytes
     end
   end
 end

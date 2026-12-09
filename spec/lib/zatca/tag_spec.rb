@@ -57,4 +57,18 @@ describe ZATCA::Tag do
       expect(unicode_tag.to_tlv).to eq(expected_output)
     end
   end
+
+  describe "#to_tlv" do
+    it "encodes a UTF-8 value of 128 to 255 bytes" do
+      name = "شركة" * 20 # 160 bytes
+      tlv = ZATCA::Tag.new(key: :seller_name, value: name).to_tlv
+
+      expect(tlv.bytes.first(2)).to eq([1, 160])
+      expect(tlv.byteslice(2, 160).force_encoding(Encoding::UTF_8)).to eq(name)
+    end
+
+    it "refuses a value longer than one length byte can describe" do
+      expect { ZATCA::Tag.new(key: :seller_name, value: "a" * 256).to_tlv }.to raise_error(ArgumentError)
+    end
+  end
 end

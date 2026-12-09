@@ -54,10 +54,11 @@ class ZATCA::UBL::CommonAggregateComponents::InvoiceLine < ZATCA::UBL::BaseCompo
       ZATCA::UBL::BaseComponent.new(name: "cbc:ID", value: index),
       ZATCA::UBL::BaseComponent.new(name: "cbc:InvoicedQuantity", value: @invoiced_quantity, attributes: {unitCode: @invoiced_quantity_unit_code}),
       ZATCA::UBL::BaseComponent.new(name: "cbc:LineExtensionAmount", value: @line_extension_amount, attributes: {currencyID: @currency_id}),
+      # UBL 2.1 order: a line allowance (BT-136) comes before the line's TaxTotal
+      @allowance_charge,
       @tax_total,
       @item,
-      @price,
-      @allowance_charge
+      @price
     ]
   end
 end

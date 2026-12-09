@@ -243,21 +243,32 @@ class ZATCA::UBL::Invoice < ZATCA::UBL::BaseComponent
     unsigned_xml
   end
 
+  # Pass the key and certificate as paths, or as PEM strings with private_key:
+  # and certificate: so they never need to be written to disk.
   def sign(
-    private_key_path:,
-    certificate_path:,
+    private_key_path: nil,
+    certificate_path: nil,
+    private_key: nil,
+    certificate: nil,
     signing_time: Time.now.utc.strftime("%Y-%m-%dT%H:%M:%S"),
     decode_private_key_from_base64: false
   )
+    raise ArgumentError, "pass private_key: or private_key_path:" if private_key.blank? && private_key_path.blank?
+    raise ArgumentError, "pass certificate: or certificate_path:" if certificate.blank? && certificate_path.blank?
+
     # ZATCA does not like signing_times ending with Z
     signing_time = signing_time.delete_suffix("Z")
 
     canonicalized_xml = generate_unsigned_xml(canonicalized: true)
     generated_hashes = ZATCA::Hashing.generate_hashes(canonicalized_xml)
 
-    # Sign the invoice hash using the private key
+    # Sign the invoice hash using the private key. ZATCA verifies an
+    # SHA256withECDSA signature over the hash's raw bytes, not its hex string:
+    # signing the hex string passes the QR checks but fails ZATCA's signature
+    # validation ("wrong signature Value").
     signature = ZATCA::Signing::ECDSA.sign(
-      content: generated_hashes[:hexdigest],
+      content: generated_hashes[:hash],
+      private_key: private_key,
       private_key_path: private_key_path,
       decode_from_base64: decode_private_key_from_base64
     )
@@ -266,7 +277,11 @@ class ZATCA::UBL::Invoice < ZATCA::UBL::BaseComponent
     @signed_hash_bytes = signature[:bytes]
 
     # Parse and hash the certificate
-    parsed_certificate = ZATCA::Signing::Certificate.read_certificate(certificate_path)
+    parsed_certificate = if certificate.present?
+      ZATCA::Signing::Certificate.parse(certificate)
+    else
+      ZATCA::Signing::Certificate.read_certificate(certificate_path)
+    end
     @public_key_bytes = parsed_certificate.public_key_bytes
 
     # Current Version

@@ -33,8 +33,8 @@ Gem::Specification.new do |spec|
   # Dependencies
   spec.add_dependency "zeitwerk", "~> 2.4"
   spec.add_dependency "dry-schema", ">= 1.5"
-  spec.add_dependency "rqrcode", "~> 2.1.0"
-  spec.add_dependency "httpx", "~> 0.21.0"
+  spec.add_dependency "rqrcode", ">= 2.1", "< 4.0"
+  spec.add_dependency "httpx", ">= 0.21", "< 2.0"
   spec.add_dependency "nokogiri", ">= 1.12"
   spec.add_dependency "activesupport", ">= 5.2"
   spec.add_dependency "dry-initializer", ">= 3.0"
@@ -45,8 +45,8 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency "standard", "~> 1.3"
   spec.add_development_dependency "byebug"
   spec.add_development_dependency "rspec", "~> 3.10"
-  spec.add_development_dependency "vcr", "~> 6.0.0"
-  spec.add_development_dependency "webmock", "~> 3.18.1"
+  spec.add_development_dependency "vcr", "~> 6.0"
+  spec.add_development_dependency "webmock", "~> 3.18"
   spec.add_development_dependency "amazing_print", "~> 1.4.0"
   # For more information and examples about making a new gem, checkout our
   # guide at: https://bundler.io/guides/creating_gem.html

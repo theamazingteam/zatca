@@ -10,7 +10,8 @@ class ZATCA::Client
   # called Fatoora Portal User Manual, here:
   # https://zatca.gov.sa/en/E-Invoicing/Introduction/Guidelines/Documents/Fatoora%20portal%20user%20manual.pdf
   PRODUCTION_BASE_URL = "https://gw-fatoora.zatca.gov.sa/e-invoicing/core".freeze
-  SANDBOX_BASE_URL = "https://gw-apic-gov.gazt.gov.sa/e-invoicing/developer-portal".freeze
+  # The old gw-apic-gov.gazt.gov.sa host was retired
+  SANDBOX_BASE_URL = "https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal".freeze
   SIMULATION_BASE_URL = "https://gw-fatoora.zatca.gov.sa/e-invoicing/simulation".freeze
 
   ENVIRONMENTS_TO_URLS_MAP = {
@@ -20,6 +21,8 @@ class ZATCA::Client
   }.freeze
 
   DEFAULT_API_VERSION = "V2".freeze
+  # httpx 1.0 renamed the basic auth plugin
+  BASIC_AUTH_PLUGIN = (Gem::Version.new(HTTPX::VERSION) >= Gem::Version.new("1.0")) ? :basic_auth : :basic_authentication
   LANGUAGES = %w[ar en].freeze
 
   def initialize(
@@ -30,7 +33,8 @@ class ZATCA::Client
     environment: :production,
     verbose: false,
     before_submitting_request: nil,
-    before_parsing_response: nil
+    before_parsing_response: nil,
+    timeout: nil
   )
     raise "Invalid language: #{language}, Please use one of: #{LANGUAGES}" unless LANGUAGES.include?(language)
 
@@ -44,6 +48,10 @@ class ZATCA::Client
 
     @before_submitting_request = before_submitting_request
     @before_parsing_response = before_parsing_response
+
+    # Optional httpx timeouts, e.g. {connect_timeout: 10, operation_timeout: 30}
+    # (HTTPX 1.x also accepts request_timeout)
+    @timeout = timeout
   end
 
   # Reporting API
@@ -155,12 +163,13 @@ class ZATCA::Client
     else
       unauthenticated_request_client
     end
+    client = client.with(timeout: @timeout) if @timeout.present?
 
     response = client.send(method, url, json: body, headers: headers)
     before_parsing_response&.call(response)
     log("Raw response: #{response}")
 
-    if response.instance_of?(HTTPX::ErrorResponse)
+    if response.is_a?(HTTPX::ErrorResponse)
       return {
         message: response.error&.message,
         details: response.to_s
@@ -169,7 +178,8 @@ class ZATCA::Client
 
     response_body = response.body.to_s
 
-    parsed_body = if response.headers["Content-Type"] == "application/json"
+    # The header may carry a charset: "application/json; charset=utf-8"
+    parsed_body = if response.headers["content-type"].to_s.downcase.start_with?("application/json")
       parse_json_or_return_string(response_body)
     else
       response_body
@@ -181,7 +191,7 @@ class ZATCA::Client
   end
 
   def authenticated_request_cilent
-    HTTPX.plugin(:basic_authentication).basic_auth(@username, @password)
+    HTTPX.plugin(BASIC_AUTH_PLUGIN).basic_auth(@username, @password)
   end
 
   def unauthenticated_request_client
